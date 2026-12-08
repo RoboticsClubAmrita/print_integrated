@@ -11,7 +11,7 @@ import {
     RefreshCw,
     ShieldAlert,
 } from 'lucide-react';
-import { hardwareService, jobService, penaltyService, systemService, userService } from '../services/api';
+import { hardwareService, jobService, systemService, userService } from '../services/api';
 // Read the session through tokenStore — "Remember me" unticked keeps it in
 // sessionStorage, where a direct localStorage read finds nothing.
 import { getStoredUser, getToken } from '../services/tokenStore';
@@ -50,7 +50,6 @@ const Dashboard: React.FC = () => {
     const [loadingJobs, setLoadingJobs] = useState(true);
     const [fleet, setFleet] = useState<{ loc: any; printers: any[]; stacks: any[] }[]>([]);
     const [loadingFleet, setLoadingFleet] = useState(true);
-    const [accruing, setAccruing] = useState(0);
     const [isSuperAdmin, setIsSuperAdmin] = useState(false);
     const [isResetting, setIsResetting] = useState(false);
 
@@ -97,11 +96,6 @@ const Dashboard: React.FC = () => {
                 setLoadingFleet(false);
             }
         })();
-
-        penaltyService
-            .getAll({ status: 'ACCRUING' })
-            .then((data: any) => setAccruing((data?.DATA?.penalties || data?.penalties || []).length))
-            .catch(() => setAccruing(0));
     };
 
     const fetchCurrentUser = async () => {
@@ -189,18 +183,16 @@ const Dashboard: React.FC = () => {
                 }
             />
 
-            {(accruing > 0 || failedCount > 0) && (
+            {failedCount > 0 && (
                 <button
                     type="button"
-                    onClick={() => navigate(accruing > 0 ? '/admin/penalties' : '/admin/orders')}
+                    onClick={() => navigate('/admin/orders')}
                     className="well well-hover mb-6 flex w-full items-center gap-3 px-4 py-3 text-left"
                 >
                     <AlertTriangle size={16} className="shrink-0 text-accent-secondary" />
                     <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-text-secondary">
                         Needs attention:
-                        {accruing > 0 && ` ${accruing} ${accruing === 1 ? 'penalty' : 'penalties'} accruing`}
-                        {accruing > 0 && failedCount > 0 && ' · '}
-                        {failedCount > 0 && ` ${failedCount} ${failedCount === 1 ? 'job' : 'jobs'} failed`}
+                        {` ${failedCount} ${failedCount === 1 ? 'job' : 'jobs'} failed`}
                     </span>
                     <ArrowRight size={15} className="shrink-0 text-text-muted" />
                 </button>
@@ -370,7 +362,7 @@ const Dashboard: React.FC = () => {
                     {isSuperAdmin && (
                         <Panel title="System" icon={ShieldAlert}>
                             <p className="text-[12.5px] leading-relaxed text-text-muted">
-                                Hard reset wipes every job, user, penalty and machine record. There is no undo.
+                                Hard reset wipes every job, user and machine record. There is no undo.
                             </p>
                             <button
                                 onClick={handleResetSystem}

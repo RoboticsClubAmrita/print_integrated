@@ -39,11 +39,8 @@ export const STATUS_TONE: Record<string, Tone> = {
     COLLECTED: 'dim',
     CANCELLED: 'bad',
     FAILED: 'bad',
-    // penalty ledger
-    ACCRUING: 'hot',
-    UNPAID: 'bad',
+    // payments
     PAID: 'ok',
-    WAIVED: 'dim',
     // hardware
     AVAILABLE: 'ok',
     NOT_AVAILABLE: 'bad',

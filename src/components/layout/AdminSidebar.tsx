@@ -5,7 +5,6 @@ import {
     ClipboardList,
     Users,
     Printer,
-    Timer,
     IndianRupee,
     LogOut,
     Loader2,
@@ -38,7 +37,6 @@ const GROUPS: {
         items: [
             { path: '/admin/users', label: 'Users', icon: Users },
             { path: '/admin/locations', label: 'Hardware', icon: Printer },
-            { path: '/admin/penalties', label: 'Penalties', icon: Timer },
         ],
     },
     {

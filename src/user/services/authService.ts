@@ -160,7 +160,6 @@ async function refetchUser(userId: string): Promise<void> {
     phone: raw.phone ?? '',
     password: '',
     role: raw.role,
-    balance: raw.balance ?? 0,
   })
 }
 

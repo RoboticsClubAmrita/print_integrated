@@ -11,7 +11,6 @@ import {
     Save,
     Settings,
     Sprout,
-    Timer,
     Trash2,
     X,
 } from 'lucide-react';
@@ -20,7 +19,7 @@ import { Dialog, EmptyState, Field, PageHeader, Panel, SkeletonRows, inr } from 
 /**
  * Pricing & Rules — the tariff the press charges, printed as tariff
  * tables (one per paper size, the way the storefront prints them), and
- * the business rules that govern penalties and scheduling.
+ * the business rules that govern scheduling.
  */
 const PricingPage: React.FC = () => {
     const [prices, setPrices] = useState<any[]>([]);
@@ -44,9 +43,6 @@ const PricingPage: React.FC = () => {
     const [configSaved, setConfigSaved] = useState(false);
     const [configError, setConfigError] = useState('');
 
-    const [freeMinutes, setFreeMinutes] = useState('5');
-    const [intervalMinutes, setIntervalMinutes] = useState('5');
-    const [ratePerInterval, setRatePerInterval] = useState('10');
     const [maxDaysAhead, setMaxDaysAhead] = useState('30');
     const [minLeadMinutes, setMinLeadMinutes] = useState('10');
 
@@ -71,9 +67,6 @@ const PricingPage: React.FC = () => {
         try {
             const data = await configService.get();
             const cfg = data?.DATA?.config || data?.config || {};
-            setFreeMinutes(String(cfg.penalty?.freeMinutes ?? 5));
-            setIntervalMinutes(String(cfg.penalty?.intervalMinutes ?? 5));
-            setRatePerInterval(String(cfg.penalty?.ratePerInterval ?? 10));
             setMaxDaysAhead(String(cfg.scheduling?.maxDaysAhead ?? 30));
             setMinLeadMinutes(String(cfg.scheduling?.minLeadMinutes ?? 10));
         } catch (e: any) {
@@ -123,11 +116,6 @@ const PricingPage: React.FC = () => {
         setConfigError('');
         try {
             await configService.update({
-                penalty: {
-                    freeMinutes: Number(freeMinutes),
-                    intervalMinutes: Number(intervalMinutes),
-                    ratePerInterval: Number(ratePerInterval),
-                },
                 scheduling: {
                     maxDaysAhead: Number(maxDaysAhead),
                     minLeadMinutes: Number(minLeadMinutes),
@@ -254,7 +242,7 @@ const PricingPage: React.FC = () => {
                             <Settings size={16} className="text-text-muted" /> Business rules
                         </h2>
                         <p className="mt-1 text-[12.5px] text-text-muted">
-                            Penalty and scheduling limits — live the moment you save, no deploy required.
+                            Scheduling limits — live the moment you save, no deploy required.
                         </p>
                     </div>
                     <button onClick={loadConfig} disabled={configLoading} className="btn-ghost !h-9 !px-3 text-[12.5px]">
@@ -267,24 +255,6 @@ const PricingPage: React.FC = () => {
                 ) : (
                     <>
                         <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
-                            <Panel title="Uncollected-materials penalty" icon={Timer}>
-                                <p className="mb-4 text-[12px] leading-relaxed text-text-muted">
-                                    A job sitting in a stack past the free window accrues a fee every interval.
-                                    Running penalties keep the rule they started under — this only affects new accrual.
-                                </p>
-                                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                                    <Field label="Free window (min)">
-                                        <input type="number" min="0" value={freeMinutes} onChange={e => setFreeMinutes(e.target.value)} className="ctl mono" />
-                                    </Field>
-                                    <Field label="Interval (min)">
-                                        <input type="number" min="1" value={intervalMinutes} onChange={e => setIntervalMinutes(e.target.value)} className="ctl mono" />
-                                    </Field>
-                                    <Field label="Rate / interval (₹)">
-                                        <input type="number" min="0" step="0.5" value={ratePerInterval} onChange={e => setRatePerInterval(e.target.value)} className="ctl mono" />
-                                    </Field>
-                                </div>
-                            </Panel>
-
                             <Panel title="Print scheduling" icon={Settings}>
                                 <p className="mb-4 text-[12px] leading-relaxed text-text-muted">
                                     How far ahead a job may be scheduled, and the minimum notice the press needs.

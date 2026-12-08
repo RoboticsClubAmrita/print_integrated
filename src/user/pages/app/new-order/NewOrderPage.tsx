@@ -208,7 +208,6 @@ export default function NewOrderPage() {
           status: 'PENDING',
           costPerPage: rate ?? 0,
           printCost: estimate,
-          balanceApplied: 0,
           totalCost: estimate,
           locationId: selectedLocationId,
           locationName: selectedLocation?.name ?? null,

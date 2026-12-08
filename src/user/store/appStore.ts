@@ -1,20 +1,20 @@
 /**
- * Global app state (session, user, orders, penalties, locations).
+ * Global app state (session, user, orders, locations).
  * `session`/`user` hydrate synchronously from the session store (local or
  * (written by the real backend login — see `src/services/api.js`) so route
- * guards never flash. Orders/penalties/locations are fetched from the real
+ * guards never flash. Orders/locations are fetched from the real
  * Postgres-backed API (`refresh()`/`loadLocations()`), called from
  * `AppShell` on mount/user-change and after every mutation.
  */
 import { create } from 'zustand'
-import type { AppNotification, Order, Penalty, PriceRow, PrintLocation, Session, User } from '@/types'
+import type { AppNotification, Order, PriceRow, PrintLocation, Session, User } from '@/types'
 import { hasSeenTour, loadPrefs, markTourSeenFor, savePrefs } from '@/services/db'
-import { jobToOrder, locationToPrintLocation, penaltyToPenalty } from '@/lib/adapters'
+import { jobToOrder, locationToPrintLocation } from '@/lib/adapters'
 import { isPaid, orderCost } from '@/lib/orders'
 import { isToday } from '@/lib/format'
 import { withRetry } from '@/lib/apiError'
 import { parsePrices } from '@/lib/pricing'
-import { jobService, penaltyService, hardwareService, pricingService } from '../../services/api'
+import { jobService, hardwareService, pricingService } from '../../services/api'
 import { getStoredUser, getToken, isPersistent } from '../../services/tokenStore'
 
 export const DEMO_JOB_ID = 'demo-job'
@@ -23,7 +23,6 @@ interface AppState {
   session: Session | null
   user: User | null
   orders: Order[]
-  penalties: Penalty[]
   notifications: AppNotification[]
   locations: PrintLocation[]
   /** Live tariff from the admin console; empty until `loadPrices` lands. */
@@ -36,7 +35,7 @@ interface AppState {
   demoMode: boolean
   lastSeenNotificationsAt: string | null
 
-  /** Re-pull the current user's orders/penalties from the real backend. */
+  /** Re-pull the current user's orders from the real backend. */
   refresh: () => Promise<void>
   /** Fetch the live print-hub list (rarely changes; called once per session). */
   loadLocations: () => Promise<void>
@@ -72,7 +71,6 @@ function realUser(): User | null {
       phone: u.phone ?? '',
       password: '',
       role: u.role,
-      balance: u.balance ?? 0,
     }
   } catch {
     return null
@@ -83,7 +81,6 @@ function hydrate() {
   const prefs = loadPrefs()
   const base = {
     orders: [] as Order[],
-    penalties: [] as Penalty[],
     notifications: [] as AppNotification[],
     locations: [] as PrintLocation[],
     prices: [] as PriceRow[],
@@ -127,21 +124,16 @@ export const useAppStore = create<AppState>()((set, get) => ({
     const locations = get().locations
     // Reads are safe to repeat, so a dropped connection retries rather than
     // leaving the app showing an empty order list as if nothing were there.
-    const [jobsRes, penaltiesRes] = await Promise.all([
-      withRetry(() => jobService.getByUser(user.id, { limit: 100 })),
-      withRetry(() => penaltyService.getForUser(user.id)),
-    ])
+    const jobsRes = await withRetry(() => jobService.getByUser(user.id, { limit: 100 }))
     const jobsData = jobsRes?.DATA ?? jobsRes
-    const penaltiesData = penaltiesRes?.DATA ?? penaltiesRes
     const orders = (jobsData?.jobs ?? [])
       .map((j: Parameters<typeof jobToOrder>[0]) => jobToOrder(j, locations))
       .sort((a: Order, b: Order) => (a.createdAt < b.createdAt ? 1 : -1))
-    const penalties = (penaltiesData?.penalties ?? []).map(penaltyToPenalty)
-    // Current user may have changed (or logged out) while the requests were in flight.
+    // Current user may have changed (or logged out) while the request was in flight.
     if (get().user?.id !== user.id) return
     // A newer refresh has started since this one; its answer is fresher.
     if (seq !== refreshSeq) return
-    set({ orders, penalties })
+    set({ orders })
   },
 
   loadLocations: async () => {
@@ -163,11 +155,11 @@ export const useAppStore = create<AppState>()((set, get) => ({
 
   setSession: (session) => {
     if (!session) {
-      set({ session: null, user: null, orders: [], penalties: [], notifications: [] })
+      set({ session: null, user: null, orders: [], notifications: [] })
       return
     }
     const user = realUser()
-    set({ session, user, orders: [], penalties: [], tourSeen: hasSeenTour(user?.id) })
+    set({ session, user, orders: [], tourSeen: hasSeenTour(user?.id) })
   },
 
   setUser: (user) => set({ user }),
@@ -199,7 +191,6 @@ export const useAppStore = create<AppState>()((set, get) => ({
       session: null,
       user: null,
       orders: [],
-      penalties: [],
       notifications: [],
       selectedLocationId: null,
     }),
@@ -224,8 +215,5 @@ export const totalDue = (orders: Order[]) =>
   unpaidOrders(orders).reduce((sum, o) => sum + orderCost(o), 0)
 export const totalSpent = (orders: Order[]) =>
   paidOrders(orders).reduce((sum, o) => sum + orderCost(o), 0)
-export const penaltyRemaining = (p: Penalty) => Math.round(p.amount - p.settledAmount)
-export const outstandingDues = (penalties: Penalty[]) =>
-  penalties.reduce((sum, p) => sum + Math.max(0, penaltyRemaining(p)), 0)
 export const unreadCount = (notifications: AppNotification[], lastSeen: string | null) =>
   notifications.filter((n) => !lastSeen || n.time > lastSeen).length

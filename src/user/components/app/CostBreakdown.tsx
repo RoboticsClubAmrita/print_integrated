@@ -14,8 +14,7 @@ function Row({ label, value, muted = false }: { label: string; value: string; mu
 
 /**
  * Cost Breakdown card (order_detail_screen.dart): paper/side/pages/copies,
- * the rate actually charged (or the local fallback label), the
- * carried-over balance row when present, and the Paid / Payment-due pill.
+ * the rate actually charged (or the local fallback label), and the Paid / Payment-due pill.
  */
 export function CostBreakdown({ order }: { order: Order }) {
   const cost = orderCost(order)
@@ -48,15 +47,6 @@ export function CostBreakdown({ order }: { order: Order }) {
           </>
         ) : (
           <Row label="Rate" value={order.side === 'SINGLE' ? '₹2 / page' : '₹3 / sheet'} />
-        )}
-        {order.balanceApplied > 0 && (
-          <div className="py-2">
-            <Row label="Outstanding balance added" value={rupees(order.balanceApplied)} />
-            <p className="text-[12px] font-medium text-muted leading-relaxed mt-0.5">
-              Carried over from uncollected prints left in a stack past the free window — paying
-              this invoice clears it.
-            </p>
-          </div>
         )}
       </div>
 

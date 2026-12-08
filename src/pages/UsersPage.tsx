@@ -12,7 +12,6 @@ import {
     apiError,
     ErrorNote,
     fmtDate,
-    inr,
 } from '../components/admin/ui';
 import { ExportMenu } from '../components/admin/ExportMenu';
 import { stampedName, type ExportColumn } from '../utils/tableExport';
@@ -37,7 +36,6 @@ const EXPORT_COLUMNS: ExportColumn<any>[] = [
     { header: 'Email', value: (u) => u.email || '', width: 40 },
     { header: 'Phone', value: (u) => u.phone || '', width: 16 },
     { header: 'Role', value: (u) => (u.role || '').replace(/_/g, ' '), width: 14 },
-    { header: 'Balance (INR)', value: (u) => Number(u.balance) || 0, width: 15, money: true },
     { header: 'Status', value: (u) => (u.isActive !== false ? 'Active' : 'Inactive'), width: 11 },
     { header: 'Verified', value: (u) => (u.isVerified ? 'Yes' : 'No'), width: 10 },
     { header: 'Blocked', value: (u) => (u.isBlocked ? 'Yes' : 'No'), width: 10 },
@@ -187,13 +185,12 @@ const UsersPage: React.FC = () => {
     };
 
     const roles = Array.from(new Set(users.map(u => u.role).filter(Boolean)));
-    const outstanding = users.reduce((sum, u) => sum + (u.balance || 0), 0);
 
     return (
         <>
             <PageHeader
                 title="Users"
-                meta={`${users.length} REGISTERED · ${inr(outstanding)} OUTSTANDING`}
+                meta={`${users.length} REGISTERED`}
                 actions={
                     <>
                         <button onClick={loadUsers} disabled={loading} className="btn-ghost !px-3" title="Refresh">
@@ -256,7 +253,6 @@ const UsersPage: React.FC = () => {
                                         <th>User</th>
                                         <th>College ID</th>
                                         <th>Phone</th>
-                                        <th className="!text-right">Balance</th>
                                         <th className="!text-center">Role</th>
                                         <th>Status</th>
                                         <th className="!text-right">Actions</th>
@@ -278,13 +274,6 @@ const UsersPage: React.FC = () => {
                                             </td>
                                             <td className="mono whitespace-nowrap text-[12px] text-text-secondary">{user.collegeId || '—'}</td>
                                             <td className="whitespace-nowrap text-text-secondary">{user.phone || '—'}</td>
-                                            <td className="!text-right whitespace-nowrap">
-                                                {user.balance > 0 ? (
-                                                    <span className="chip chip--bad mono !text-[11px]">{inr(user.balance)}</span>
-                                                ) : (
-                                                    <span className="mono text-[12px] text-text-muted">₹0.00</span>
-                                                )}
-                                            </td>
                                             <td className="!text-center whitespace-nowrap"><RoleChip role={user.role} /></td>
                                             <td className="whitespace-nowrap">
                                                 <span className="flex items-center gap-2 text-[12.5px] font-semibold">

@@ -31,7 +31,6 @@ import AdminOrdersPage from './pages/OrdersPage';
 import UsersPage from './pages/UsersPage';
 import LocationsPage from './pages/LocationsPage';
 import PricingPage from './pages/PricingPage';
-import PenaltiesPage from './pages/PenaltiesPage';
 
 const WithAdmin = ({ children }: { children: React.ReactNode }) => (
     <AdminLayout>{children}</AdminLayout>
@@ -133,7 +132,6 @@ export default function App() {
                             <Route path="users" element={<WithAdmin><UsersPage /></WithAdmin>} />
                             <Route path="locations" element={<WithAdmin><LocationsPage /></WithAdmin>} />
                             <Route path="pricing" element={<WithAdmin><PricingPage /></WithAdmin>} />
-                            <Route path="penalties" element={<WithAdmin><PenaltiesPage /></WithAdmin>} />
                         </Route>
 
                         <Route path="*" element={<NotFoundPage />} />

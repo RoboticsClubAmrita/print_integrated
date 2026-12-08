@@ -10,7 +10,7 @@ web
 
 ## Users
 
-Primary users are students on campus who need documents printed. They're often on mobile, moving between classes, uploading a file, choosing pages/copies, picking a location and pickup time, and paying — all in a few minutes of downtime, not at a desk. Secondary users are the print shop's own staff, who run day-to-day fulfillment through a separate admin portal: working the order queue, managing locations and pricing, and tracking penalties. The two never share a screen — a student never sees admin chrome, and staff never see the student-facing shell.
+Primary users are students on campus who need documents printed. They're often on mobile, moving between classes, uploading a file, choosing pages/copies, picking a location and pickup time, and paying — all in a few minutes of downtime, not at a desk. Secondary users are the print shop's own staff, who run day-to-day fulfillment through a separate admin portal: working the order queue, and managing locations and pricing. The two never share a screen — a student never sees admin chrome, and staff never see the student-facing shell.
 
 ## Product Purpose
 

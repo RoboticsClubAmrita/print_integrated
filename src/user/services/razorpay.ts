@@ -88,14 +88,6 @@ export async function payForJob(jobId: string, payer: Payer = {}): Promise<PaidR
   return checkout(() => realPayments.createOrder({ jobId }), payer, 'Campus printing')
 }
 
-/**
- * Opens checkout for a user's outstanding storage penalties. Same guarantees:
- * the backend decides the amount and verifies the result.
- */
-export async function payDues(userId: string, payer: Payer = {}): Promise<PaidResult> {
-  return checkout(() => realPayments.createPenaltyOrder(userId), payer, 'Outstanding dues')
-}
-
 async function checkout(
   createOrder: () => Promise<unknown>,
   payer: Payer,

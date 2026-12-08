@@ -1,5 +1,5 @@
 /**
- * Payment flows: per-order, pay-all-due (sequential), and outstanding dues.
+ * Payment flows: per-order and pay-all-due (sequential).
  *
  * Every one of them goes through Razorpay. The amount is decided by the
  * backend from the job it priced, and a payment only counts once the backend
@@ -9,18 +9,15 @@
  * app never calls it.)
  */
 import type { Order } from '@/types'
-import { outstandingDues, useAppStore } from '@/store/appStore'
-import { payDues, payForJob } from '@/services/razorpay'
+import { useAppStore } from '@/store/appStore'
+import { payForJob } from '@/services/razorpay'
 import { apiErrorMessage } from '@/lib/apiError'
 import { flushPending, getPending } from '@/services/pendingUploads'
 
 /**
  * Settles one job through the gateway. Throws PaymentError if it doesn't.
  *
- * @returns the amount the backend actually charged, in rupees. This can be
- * lower than `orderCost(order)`: an outstanding balance is rolled into every
- * unpaid order's total, and the backend re-prices against the balance still
- * owed at checkout time, so dues already settled are not charged again.
+ * @returns the amount the backend actually charged, in rupees.
  */
 async function settle(order: Order): Promise<number> {
   const user = useAppStore.getState().user
@@ -81,9 +78,7 @@ export async function payAllDue(): Promise<number> {
   let cleared = 0
   try {
     for (const order of pending) {
-      // Sum what was charged, not each order's cached total — every unpaid
-      // order's total carries the same rolled-in balance, so adding those
-      // would report the same dues once per order.
+      // Sum what was charged, not each order's cached total.
       cleared += await settle(order)
       await deliverDocumentFor(order)
     }
@@ -91,19 +86,4 @@ export async function payAllDue(): Promise<number> {
     await useAppStore.getState().refresh()
   }
   return cleared
-}
-
-/** Billing "Pay Dues": settles the storage-penalty ledger. */
-export async function payOutstandingDues(): Promise<number> {
-  const state = useAppStore.getState()
-  if (!state.user) throw new Error('Not signed in')
-  const amount = outstandingDues(state.penalties)
-  if (amount <= 0) return 0
-  await payDues(state.user.id, {
-    name: state.user.name,
-    email: state.user.email,
-    phone: state.user.phone,
-  })
-  await useAppStore.getState().refresh()
-  return amount
 }

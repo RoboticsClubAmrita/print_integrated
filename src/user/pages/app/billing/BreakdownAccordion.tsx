@@ -26,7 +26,6 @@ function OrderRow({ order }: { order: Order }) {
         </p>
         <p className="text-[12px] font-medium text-muted">
           {rate}
-          {order.balanceApplied > 0 && ` + ${rupees(order.balanceApplied)} carried-over balance`}
         </p>
       </div>
       <span className="text-[14.5px] font-extrabold text-ink shrink-0">{rupees(orderCost(order))}</span>

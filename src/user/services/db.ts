@@ -1,7 +1,7 @@
 /**
  * Client-only prefs (remembered email, walkthrough seen, last-seen
  * notifications) under `pe.v1.prefs`, plus a small id-generator used by the
- * in-memory pre-upload file registry (`fileService.ts`). Orders/penalties/
+ * in-memory pre-upload file registry (`fileService.ts`). Orders/
  * notifications themselves come from the real backend — see `appStore.ts`.
  */
 import type { Prefs } from '@/types'

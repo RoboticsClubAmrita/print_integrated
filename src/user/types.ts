@@ -26,7 +26,6 @@ export interface User {
   phone: string
   password: string
   role: Role
-  balance: number
 }
 
 export interface Order {
@@ -60,8 +59,6 @@ export interface Order {
   status: OrderStatus
   costPerPage: number
   printCost: number
-  /** Carried-over penalty rolled into this invoice. */
-  balanceApplied: number
   totalCost: number
   locationId: string | null
   locationName: string | null
@@ -69,15 +66,6 @@ export interface Order {
   collectedStackName: string | null
   /** Simulation deadline for the next automatic status transition. */
   nextTransitionAt: string | null // ISO 8601
-}
-
-export interface Penalty {
-  id: string
-  userId: string
-  referenceId: string
-  amount: number
-  settledAmount: number
-  createdAt: string // ISO 8601
 }
 
 export interface AppNotification {
@@ -121,6 +109,5 @@ export interface Db {
   seededAt: string // ISO 8601
   users: User[]
   orders: Order[]
-  penalties: Penalty[]
   notifications: AppNotification[]
 }

@@ -67,7 +67,6 @@ export const seedPricesAPI = `${API}/pricing/seed`;
 export const createOrderAPI = `${API}/payments/create-order`;
 export const verifyPaymentAPI = `${API}/payments/verify`;
 export const markPaidAPI = `${API}/payments/mark-paid`;
-export const markDuesPaidAPI = `${API}/payments/penalties/mark-paid`;
 export const getPaymentByIdAPI = (id) => `${API}/payments/${id}`;
 export const getPaymentByJobAPI = (jobId) => `${API}/payments/job/${jobId}`;
 export const getPaymentsByUserAPI = (userId) => `${API}/payments/user/${userId}`;
@@ -86,11 +85,6 @@ export const getConfigAPI = `${API}/config`;
 export const updateConfigAPI = `${API}/config`;
 export const getPublicConfigAPI = `${API}/config/public`;
 
-/* ================= PENALTIES ================= */
-export const getAllPenaltiesAPI = `${API}/penalties/all`;
-export const getUserPenaltiesAPI = (userId) => `${API}/penalties/user/${userId}`;
-export const waivePenaltyAPI = `${API}/penalties/waive`;
-export const createPenaltyOrderAPI = `${API}/payments/penalties/create-order`;
 
 
 const api = axios.create({
@@ -395,20 +389,12 @@ export const paymentService = {
         const response = await api.post(createOrderAPI, orderData);
         return response.data;
     },
-    createPenaltyOrder: async (userId) => {
-        const response = await api.post(createPenaltyOrderAPI, { userId });
-        return response.data;
-    },
     verify: async (paymentData) => {
         const response = await api.post(verifyPaymentAPI, paymentData);
         return response.data;
     },
     markPaid: async (jobId) => {
         const response = await api.post(markPaidAPI, { jobId });
-        return response.data;
-    },
-    markDuesPaid: async (userId) => {
-        const response = await api.post(markDuesPaidAPI, { userId });
         return response.data;
     },
     getById: async (paymentId) => {
@@ -451,18 +437,11 @@ export const systemService = {
     }
 };
 
-// ── Config Service (business rules: penalty + scheduling) ──
+// ── Config Service (business rules: scheduling) ──
 export const configService = {
     get: async () => (await api.get(getConfigAPI)).data,
     getPublic: async () => (await api.get(getPublicConfigAPI)).data,
     update: async (updates) => (await api.put(updateConfigAPI, updates)).data,
-};
-
-// ── Penalty Service (auditable ledger) ──
-export const penaltyService = {
-    getAll: async (params = {}) => (await api.get(getAllPenaltiesAPI, { params })).data,
-    getForUser: async (userId) => (await api.get(getUserPenaltiesAPI(userId))).data,
-    waive: async (penaltyId, reason) => (await api.post(waivePenaltyAPI, { penaltyId, reason })).data,
 };
 
 export default api;

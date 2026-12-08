@@ -29,8 +29,8 @@ export function CollectOtpModal({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  // Keyed on the job id, not the order object: every refresh (poll, live
-  // update, penalty tick) hands this modal a new `order` object for the same
+  // Keyed on the job id, not the order object: every refresh (poll or live
+  // update) hands this modal a new `order` object for the same
   // job, and re-running would email a fresh code that silently invalidates
   // the one the user is typing — "Invalid OTP", button still there.
   const jobId = order?.jobId

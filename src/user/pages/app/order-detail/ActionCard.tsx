@@ -3,27 +3,21 @@ import { PackageCheck } from 'lucide-react'
 import type { Order } from '@/types'
 import { Button } from '@/components/ui/Button'
 import { CollectOtpModal } from '@/components/app/CollectOtpModal'
-import { PendingDuesDialog } from '@/components/app/PendingDuesDialog'
 import { orderCost, stackLabel } from '@/lib/orders'
 import { rupees } from '@/lib/pricing'
 import { formatDateTimeDot } from '@/lib/format'
 import { payOrder } from '@/services/billingService'
 import { cancelOrder } from '@/services/orderService'
-import { outstandingDues, useAppStore } from '@/store/appStore'
 import { showSuccess, toast } from '@/store/uiStore'
 
 /**
  * Status-conditional bottom action (order_detail_screen.dart): Pay / Cancel /
- * info text / Request Collection (gated by outstanding dues) / thank-you.
+ * info text / Request Collection / thank-you.
  * Renders nothing for CANCELLED/FAILED, matching the app.
  */
 export function ActionCard({ order }: { order: Order }) {
-  const penalties = useAppStore((s) => s.penalties)
-  const dues = outstandingDues(penalties)
-
   const [payBusy, setPayBusy] = useState(false)
   const [cancelBusy, setCancelBusy] = useState(false)
-  const [duesOpen, setDuesOpen] = useState(false)
   const [collectOpen, setCollectOpen] = useState(false)
 
   const pay = async () => {
@@ -32,7 +26,7 @@ export function ActionCard({ order }: { order: Order }) {
       // Paying is also what releases the document: it has been held on this
       // device since the order was placed and is sent as part of this step.
       // The charged amount comes back from the payment: `orderCost(order)` is
-      // a cached total that may still include a balance settled elsewhere.
+      // a cached total that may be out of date.
       const { amountPaid, note: uploadNote } = await payOrder(order)
       showSuccess({
         title: 'Payment Successful',
@@ -57,14 +51,6 @@ export function ActionCard({ order }: { order: Order }) {
     } finally {
       setCancelBusy(false)
     }
-  }
-
-  const requestCollection = () => {
-    if (dues > 0) {
-      setDuesOpen(true)
-      return
-    }
-    setCollectOpen(true)
   }
 
   if (order.status === 'CANCELLED' || order.status === 'FAILED') return null
@@ -114,7 +100,7 @@ export function ActionCard({ order }: { order: Order }) {
               Collect from {stackLabel(order.stackName)}
             </p>
           )}
-          <Button fullWidth onClick={requestCollection}>
+          <Button fullWidth onClick={() => setCollectOpen(true)}>
             Request Collection
           </Button>
         </div>
@@ -131,7 +117,6 @@ export function ActionCard({ order }: { order: Order }) {
         </div>
       )}
 
-      <PendingDuesDialog open={duesOpen} amount={dues} onClose={() => setDuesOpen(false)} />
       <CollectOtpModal
         open={collectOpen}
         order={order}
