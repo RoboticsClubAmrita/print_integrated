@@ -1,10 +1,12 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { clsx } from 'clsx'
 
 /**
  * Row of individual OTP digit boxes (otp_input.dart): auto-advance on
  * entry, backspace on an empty box clears + refocuses the previous one,
  * paste distributes digits. Fires onComplete when the last digit lands.
+ * A rejected code (`error` turning true) empties the boxes: left in place,
+ * every retyped digit would submit a half-corrected code and burn an attempt.
  */
 export function OtpInput({
   length = 4,
@@ -25,6 +27,16 @@ export function OtpInput({
 }) {
   const refs = useRef<(HTMLInputElement | null)[]>([])
   const digits = Array.from({ length }, (_, i) => value[i] ?? '')
+
+  const onChangeRef = useRef(onChange)
+  useEffect(() => {
+    onChangeRef.current = onChange
+  })
+  useEffect(() => {
+    if (!error) return
+    onChangeRef.current('')
+    refs.current[0]?.focus()
+  }, [error])
 
   const commit = (next: string[]) => {
     const joined = next.join('')
