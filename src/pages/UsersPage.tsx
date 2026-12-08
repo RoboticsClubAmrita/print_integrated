@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { userService } from '../services/api';
-import { Edit3, Loader2, Plus, RefreshCw, Save, Search, Trash2, UserCheck, Users, UserX } from 'lucide-react';
+import { Ban, Edit3, Loader2, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserCheck, Users, UserX } from 'lucide-react';
 import {
     Dialog,
     EmptyState,
@@ -13,11 +13,17 @@ import {
     ErrorNote,
     fmtDate,
 } from '../components/admin/ui';
+import { EditUserDialog, MIN_PASSWORD_LENGTH, USER_ROLES } from '../components/admin/EditUserDialog';
 import { ExportMenu } from '../components/admin/ExportMenu';
 import { stampedName, type ExportColumn } from '../utils/tableExport';
 
-/** Matches the server's own minimum in userModule.addUser. */
-const MIN_PASSWORD_LENGTH = 4;
+/** The one thing to know about an account: why it can't sign in, or that it can. */
+const accountStatus = (user: any): { label: string; tone: 'ok' | 'amber' | 'bad' } => {
+    if (user.isActive === false) return { label: 'Inactive', tone: 'bad' };
+    if (user.isBlocked) return { label: 'Blocked', tone: 'bad' };
+    if (!user.isVerified) return { label: 'Unverified', tone: 'amber' };
+    return { label: 'Active', tone: 'ok' };
+};
 
 const initials = (name?: string, email?: string) => {
     const src = (name || email || '?').trim();
@@ -55,9 +61,6 @@ const UsersPage: React.FC = () => {
     const [statusFilter, setStatusFilter] = useState('ALL');
 
     const [editingUser, setEditingUser] = useState<any>(null);
-    const [editName, setEditName] = useState('');
-    const [editPhone, setEditPhone] = useState('');
-    const [saving, setSaving] = useState(false);
 
     const [showAddModal, setShowAddModal] = useState(false);
     const [newCollegeId, setNewCollegeId] = useState('');
@@ -68,7 +71,6 @@ const UsersPage: React.FC = () => {
     const [newRole, setNewRole] = useState('STUDENT');
     const [addingSaving, setAddingSaving] = useState(false);
     const [addError, setAddError] = useState<string | null>(null);
-    const [editError, setEditError] = useState<string | null>(null);
     const [rowError, setRowError] = useState<string | null>(null);
 
     /**
@@ -90,6 +92,8 @@ const UsersPage: React.FC = () => {
         if (roleFilter !== 'ALL') result = result.filter(u => u.role === roleFilter);
         if (statusFilter === 'ACTIVE') result = result.filter(u => u.isActive !== false);
         else if (statusFilter === 'INACTIVE') result = result.filter(u => u.isActive === false);
+        else if (statusFilter === 'BLOCKED') result = result.filter(u => u.isBlocked);
+        else if (statusFilter === 'UNVERIFIED') result = result.filter(u => !u.isVerified);
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase();
             result = result.filter(u =>
@@ -110,25 +114,16 @@ const UsersPage: React.FC = () => {
         finally { setLoading(false); }
     };
 
-    const openEdit = (user: any) => {
-        setEditError(null);
-        setEditingUser(user);
-        setEditName(user.name || '');
-        setEditPhone(user.phone || '');
-    };
-
-    const handleSaveEdit = async () => {
-        if (!editingUser) return;
-        setEditError(null);
-        setSaving(true);
+    const handleToggleBlock = async (user: any) => {
+        setRowError(null);
+        const name = user.name || user.email;
+        if (!confirm(user.isBlocked
+            ? `Unblock ${name}? They will be able to sign in and order again.`
+            : `Block ${name}? They will be signed out and unable to order.`)) return;
         try {
-            await userService.edit({ userId: editingUser._id, name: editName, phone: editPhone });
-            setEditingUser(null);
+            await userService.edit({ userId: user._id, isBlocked: !user.isBlocked });
             loadUsers();
-        } catch (e) {
-            setEditError(apiError(e, 'Could not save those changes.'));
-        }
-        finally { setSaving(false); }
+        } catch (e) { setRowError(apiError(e, 'Could not update that user.')); }
     };
 
     const handleDeactivate = async (userId: string) => {
@@ -232,6 +227,8 @@ const UsersPage: React.FC = () => {
                         <option value="ALL">All status</option>
                         <option value="ACTIVE">Active only</option>
                         <option value="INACTIVE">Inactive only</option>
+                        <option value="BLOCKED">Blocked only</option>
+                        <option value="UNVERIFIED">Unverified only</option>
                     </select>
                 </div>
 
@@ -260,7 +257,7 @@ const UsersPage: React.FC = () => {
                                 </thead>
                                 <tbody>
                                     {filteredUsers.map((user) => (
-                                        <tr key={user._id} className="group">
+                                        <tr key={user._id}>
                                             <td>
                                                 <div className="flex items-center gap-3">
                                                     <span className="grid size-8 shrink-0 place-items-center rounded-full border border-white/8 bg-white/6 text-[10px] font-extrabold text-text-secondary">
@@ -277,16 +274,23 @@ const UsersPage: React.FC = () => {
                                             <td className="!text-center whitespace-nowrap"><RoleChip role={user.role} /></td>
                                             <td className="whitespace-nowrap">
                                                 <span className="flex items-center gap-2 text-[12.5px] font-semibold">
-                                                    <LedDot tone={user.isActive !== false ? 'ok' : 'bad'} />
-                                                    <span className={user.isActive !== false ? 'text-text-secondary' : 'text-[#ff8d85]'}>
-                                                        {user.isActive !== false ? 'Active' : 'Inactive'}
+                                                    <LedDot tone={accountStatus(user).tone} />
+                                                    <span className={accountStatus(user).tone === 'bad' ? 'text-[#ff8d85]' : 'text-text-secondary'}>
+                                                        {accountStatus(user).label}
                                                     </span>
                                                 </span>
                                             </td>
                                             <td className="!text-right whitespace-nowrap">
-                                                <div className="flex items-center justify-end gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100">
-                                                    <button onClick={() => openEdit(user)} title="Edit" className="icon-btn">
+                                                <div className="flex items-center justify-end gap-0.5">
+                                                    <button onClick={() => setEditingUser(user)} title="Edit all details" className="icon-btn">
                                                         <Edit3 size={14} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleToggleBlock(user)}
+                                                        title={user.isBlocked ? 'Unblock' : 'Block'}
+                                                        className="icon-btn"
+                                                    >
+                                                        {user.isBlocked ? <ShieldCheck size={14} /> : <Ban size={14} />}
                                                     </button>
                                                     {user.isActive !== false ? (
                                                         <button onClick={() => handleDeactivate(user._id)} title="Deactivate (soft delete)" className="icon-btn">
@@ -313,26 +317,12 @@ const UsersPage: React.FC = () => {
 
             {/* Edit */}
             {editingUser && (
-                <Dialog
-                    title="Edit user"
-                    icon={Edit3}
-                    meta={editingUser.email}
+                <EditUserDialog
+                    key={editingUser._id}
+                    user={editingUser}
                     onClose={() => setEditingUser(null)}
-                    closeDisabled={saving}
-                >
-                    <div className="space-y-4">
-                        {editError && <ErrorNote onDismiss={() => setEditError(null)}>{editError}</ErrorNote>}
-                        <Field label="Name">
-                            <input value={editName} onChange={e => setEditName(e.target.value)} className="ctl" />
-                        </Field>
-                        <Field label="Phone">
-                            <input value={editPhone} onChange={e => setEditPhone(e.target.value)} className="ctl" />
-                        </Field>
-                        <button onClick={handleSaveEdit} disabled={saving} className="press-btn w-full">
-                            {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Save changes
-                        </button>
-                    </div>
-                </Dialog>
+                    onSaved={() => { setEditingUser(null); loadUsers(); }}
+                />
             )}
 
             {/* Add */}
@@ -365,10 +355,7 @@ const UsersPage: React.FC = () => {
                             </Field>
                             <Field label="Role">
                                 <select value={newRole} onChange={e => setNewRole(e.target.value)} className="ctl pr-8">
-                                    <option value="STUDENT">STUDENT</option>
-                                    <option value="FACULTY">FACULTY</option>
-                                    <option value="ADMIN">ADMIN</option>
-                                    <option value="SUPER_ADMIN">SUPER ADMIN</option>
+                                    {USER_ROLES.map(r => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
                                 </select>
                             </Field>
                         </div>
