@@ -43,6 +43,9 @@ export interface PdfHandle {
   destroy: () => void
 }
 
+/** The draw in progress on each canvas; pdf.js refuses two at once. */
+const activeDraws = new WeakMap<HTMLCanvasElement, { cancel: () => void; promise: Promise<unknown> }>()
+
 /** Opens a PDF for the print-preview thumbnails. */
 export async function openPdf(data: ArrayBuffer): Promise<PdfHandle> {
   const pdfjs = await getPdfjs()
@@ -52,6 +55,12 @@ export async function openPdf(data: ArrayBuffer): Promise<PdfHandle> {
     numPages: doc.numPages,
     async renderPage(pageNumber, canvas, targetWidth) {
       const page = await doc.getPage(pageNumber)
+      // A resize mid-draw asks for the same canvas again: the newest wins.
+      for (let previous = activeDraws.get(canvas); previous; previous = activeDraws.get(canvas)) {
+        previous.cancel()
+        await previous.promise.catch(() => {})
+        if (activeDraws.get(canvas) === previous) activeDraws.delete(canvas)
+      }
       const base = page.getViewport({ scale: 1 })
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const scale = (targetWidth / base.width) * dpr
@@ -62,7 +71,16 @@ export async function openPdf(data: ArrayBuffer): Promise<PdfHandle> {
       canvas.style.height = `${Math.floor(viewport.height / dpr)}px`
       const canvasContext = canvas.getContext('2d')
       if (!canvasContext) return
-      await page.render({ canvasContext, canvas, viewport }).promise
+      const task = page.render({ canvasContext, canvas, viewport })
+      activeDraws.set(canvas, task)
+      try {
+        await task.promise
+      } catch (err) {
+        // Cancelled by a newer draw, which is now responsible for the canvas.
+        if ((err as Error)?.name !== 'RenderingCancelledException') throw err
+      } finally {
+        if (activeDraws.get(canvas) === task) activeDraws.delete(canvas)
+      }
     },
     async pageSize(pageNumber) {
       const page = await doc.getPage(pageNumber)
