@@ -84,13 +84,6 @@ export async function dropPending(fileId: string): Promise<void> {
   await tx('readwrite', (store) => store.delete(fileId))
 }
 
-/** Attaches the job id once it exists, so a resumed upload can report which order it belongs to. */
-export async function attachJob(fileId: string, jobId: string): Promise<void> {
-  const existing = await getPending(fileId)
-  if (!existing) return
-  await tx('readwrite', (store) => store.put({ ...existing, jobId }))
-}
-
 async function recordFailure(entry: PendingUpload, message: string): Promise<void> {
   await tx('readwrite', (store) =>
     store.put({ ...entry, attempts: entry.attempts + 1, lastError: message }),

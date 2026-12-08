@@ -52,6 +52,12 @@ async function deliverDocumentFor(order: Order): Promise<string | null> {
 }
 
 /**
+ * Reloads orders after paying. A failure here must not be reported as a failed
+ * payment, which would invite paying again; the live feed or next poll catches up.
+ */
+const refreshQuietly = () => useAppStore.getState().refresh().catch(() => {})
+
+/**
  * Single-order payment (order detail "Pay ₹X").
  * @returns the amount actually charged, plus a note when the document could
  * not be delivered.
@@ -61,7 +67,7 @@ export async function payOrder(
 ): Promise<{ amountPaid: number; note: string | null }> {
   const amountPaid = await settle(order)
   const note = await deliverDocumentFor(order)
-  await useAppStore.getState().refresh()
+  await refreshQuietly()
   return { amountPaid, note }
 }
 
@@ -83,7 +89,7 @@ export async function payAllDue(): Promise<number> {
       await deliverDocumentFor(order)
     }
   } finally {
-    await useAppStore.getState().refresh()
+    await refreshQuietly()
   }
   return cleared
 }

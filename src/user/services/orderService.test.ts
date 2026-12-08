@@ -17,7 +17,6 @@ vi.mock('../../services/api', () => ({
 }))
 vi.mock('@/services/razorpay', () => ({ payForJob: vi.fn(), PaymentError: class extends Error {} }))
 vi.mock('@/services/pendingUploads', () => ({
-  attachJob: vi.fn(),
   dropPending: vi.fn(),
   putPending: vi.fn(),
 }))

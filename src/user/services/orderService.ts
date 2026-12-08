@@ -21,11 +21,11 @@ import { jobToOrder } from '@/lib/adapters'
 import { useAppStore } from '@/store/appStore'
 import { jobService as realJobs, fileService as realFiles } from '../../services/api'
 import { payForJob, PaymentError } from '@/services/razorpay'
-import { apiErrorMessage } from '@/lib/apiError'
-import { attachJob, dropPending, putPending } from '@/services/pendingUploads'
+import { apiErrorMessage, withRetry } from '@/lib/apiError'
+import { dropPending, putPending } from '@/services/pendingUploads'
 
 export interface NewOrderInput {
-  /** The prepared PDF. Stays local until the order is paid for. */
+  /** The prepared PDF. Sent to the server before the order is created. */
   file: File
   fileName: string
   fileSizeKb: number
@@ -43,13 +43,12 @@ export interface NewOrderInput {
 }
 
 export interface PlacedOrder {
-  order: Order
+  /** Null when the order exists but could not be read back just now. */
+  order: Order | null
   /** False when the job was created but could not be marked paid. */
   paymentConfirmed: boolean
-  /** The document is on the server before the job exists, so this is always true. */
-  documentUploaded: boolean
-  /** Set when something needs saying about the document or the price. */
-  uploadNote: string | null
+  /** Why payment did not complete, in words for the user. */
+  paymentNote: string | null
   /** The server's page count — what the order was actually priced on. */
   serverPages: number
   /** True when the server's count differed from ours and the price followed it. */
@@ -111,6 +110,9 @@ export async function placeOrder(input: NewOrderInput): Promise<PlacedOrder> {
     )
   }
 
+  // Delivered, so there is nothing left to resume.
+  await dropPending(fileId).catch(() => {})
+
   // The page selection was made against our own count. If the server counted
   // fewer pages, a selection running past the end would be rejected outright,
   // so it is trimmed to what the document actually has.
@@ -149,7 +151,6 @@ export async function placeOrder(input: NewOrderInput): Promise<PlacedOrder> {
     throw new Error(apiErrorMessage(err, 'Could not place the order.'))
   }
   if (!jobId) throw new Error('Could not place the order.')
-  await attachJob(fileId, jobId).catch(() => {})
 
   // ── 4. Settle the job through Razorpay, against the server's own total.
   //
@@ -169,23 +170,14 @@ export async function placeOrder(input: NewOrderInput): Promise<PlacedOrder> {
         : 'The payment did not go through. Your order is saved — pay for it from Billing.'
   }
 
-  // The document is already delivered, so what is left to say is whether the
-  // price moved off our estimate, and whether payment actually happened.
-  const documentUploaded = true
-  let uploadNote: string | null = null
-  if (pagesCorrected) {
-    uploadNote =
-      `This document has ${serverPages} page${serverPages === 1 ? '' : 's'} — ` +
-      `your total was recalculated to match it.`
-  } else if (paymentNote) {
-    uploadNote = paymentNote
-  }
-
-  const jobRes = await realJobs.getById(jobId)
-  const job = jobRes?.DATA ?? jobRes
-  const order = jobToOrder(job, state.locations)
-  await state.refresh()
-  return { order, paymentConfirmed, documentUploaded, uploadNote, serverPages, pagesCorrected }
+  // The order exists and may be paid for. Failing to read it back must not be
+  // reported as "order not placed", which would invite ordering and paying again.
+  const placedId = jobId
+  const order = await withRetry(() => realJobs.getById(placedId))
+    .then((res) => jobToOrder(res?.DATA ?? res, state.locations))
+    .catch(() => null)
+  await state.refresh().catch(() => {})
+  return { order, paymentConfirmed, paymentNote, serverPages, pagesCorrected }
 }
 
 /**

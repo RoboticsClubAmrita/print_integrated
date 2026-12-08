@@ -11,7 +11,7 @@
  * iframe. They never touch this application.
  */
 import { paymentService as realPayments } from '../../services/api'
-import { apiErrorMessage } from '@/lib/apiError'
+import { apiErrorMessage, withRetry } from '@/lib/apiError'
 
 const CHECKOUT_SRC = 'https://checkout.razorpay.com/v1/checkout.js'
 
@@ -120,6 +120,9 @@ async function checkout(
 
   return new Promise<PaidResult>((resolve, reject) => {
     let settled = false
+    // Set once Razorpay takes the money; from then on closing the window is not a cancellation.
+    let charged = false
+    let lastFailure: string | null = null
     const finish = (fn: () => void) => {
       if (settled) return
       settled = true
@@ -142,20 +145,29 @@ async function checkout(
       },
       theme: { color: '#0b0b0d' },
       modal: {
-        ondismiss: () =>
+        ondismiss: () => {
+          if (charged) return
           finish(() =>
-            reject(new PaymentError('Payment cancelled — your order is still waiting to be paid.', true)),
-          ),
+            reject(
+              lastFailure
+                ? new PaymentError(lastFailure)
+                : new PaymentError('Payment cancelled — your order is still waiting to be paid.', true),
+            ),
+          )
+        },
       },
       handler: (response: RazorpayHandlerResponse) => {
         // Checkout says it succeeded; only the backend's signature check
         // decides whether it actually did.
-        realPayments
-          .verify({
+        charged = true
+        // Verifying twice is harmless, so a dropped connection is retried.
+        withRetry(() =>
+          realPayments.verify({
             razorpay_order_id: response.razorpay_order_id,
             razorpay_payment_id: response.razorpay_payment_id,
             razorpay_signature: response.razorpay_signature,
-          })
+          }),
+        )
           .then(() =>
             finish(() =>
               resolve({
@@ -179,11 +191,11 @@ async function checkout(
       },
     })
 
-    checkout.on('payment.failed', (payload) =>
-      finish(() =>
-        reject(new PaymentError(payload?.error?.description || 'The payment did not go through.')),
-      ),
-    )
+    // One failed attempt is not the end: checkout stays open and offers another
+    // try. The reason is kept for if the user gives up and closes the window.
+    checkout.on('payment.failed', (payload) => {
+      lastFailure = payload?.error?.description || 'The payment did not go through.'
+    })
 
     checkout.open()
   })

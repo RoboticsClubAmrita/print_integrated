@@ -230,7 +230,7 @@ export default function NewOrderPage() {
         return
       }
 
-      const { order, paymentConfirmed, uploadNote, pagesCorrected } = await placeOrder({
+      const { order, paymentConfirmed, paymentNote, serverPages, pagesCorrected } = await placeOrder({
         file: stored.file,
         fileName: stored.file.name,
         fileSizeKb: stored.sizeKb,
@@ -248,22 +248,24 @@ export default function NewOrderPage() {
       setPreviewOpen(false)
       showSuccess({
         title: paymentConfirmed ? 'Order Placed & Paid' : 'Order Placed',
-        subtitle: `${order.id} • ${order.fileName}`,
+        subtitle: order ? `${order.id} • ${order.fileName}` : stored.file.name,
         icon: 'check',
       })
-      // The job exists either way, so don't fail the flow — but say so plainly
-      // rather than letting it look settled when it isn't.
+      // The job exists either way, so don't fail the flow — but say plainly
+      // that it isn't settled, and why.
       if (!paymentConfirmed) {
-        toast('Payment could not be confirmed — settle this order from Billing.')
+        toast('Payment not confirmed', paymentNote ?? 'You can pay for this order from Billing.', 'warning')
       }
-      // The document is counted by the server before anything is charged, so
-      // the only surprise left is a total that differs from the estimate shown
-      // on this page. Say so plainly rather than letting the amount change
-      // silently.
-      if (uploadNote) {
-        toast(pagesCorrected ? 'Total updated' : 'Payment not confirmed', uploadNote, 'warning')
+      // The server counts the document before anything is charged, so the
+      // total can differ from the estimate shown on this page.
+      if (pagesCorrected) {
+        toast(
+          'Total updated',
+          `This document has ${serverPages} page${serverPages === 1 ? '' : 's'} — your total was recalculated to match it.`,
+          'warning',
+        )
       }
-      navigate(`/app/orders/${order.id}`)
+      navigate(order ? `/app/orders/${order.id}` : '/app/orders')
     } catch (error) {
       toast(
         'Order not placed',
